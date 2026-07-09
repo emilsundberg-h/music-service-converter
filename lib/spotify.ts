@@ -117,12 +117,17 @@ export async function getSpotifyPlaylist(id: string): Promise<{
   url: string;
 }> {
   const token = await getAccessToken();
-  const res = await fetch(
-    `https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}?fields=id,name,description,images,owner(display_name),external_urls,tracks(items(track(id,name,artists(name),album(name,images),duration_ms,external_ids,external_urls)),next,total)`,
-    { headers: authHeaders(token), cache: "no-store" },
-  );
+  const res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}`, {
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`Kunde inte hämta Spotify-spellista (${res.status}).`);
   const data = (await res.json()) as SpotifyPlaylist;
+  if (!data.tracks?.items) {
+    throw new Error(
+      "Kunde inte läsa låtarna i spellistan. Den kan vara privat eller en Spotify-genererad spellista (t.ex. Discover Weekly) som inte går att hämta utan inloggning.",
+    );
+  }
 
   const tracks: { track: Track; url: string }[] = [];
   for (const item of data.tracks.items) {
