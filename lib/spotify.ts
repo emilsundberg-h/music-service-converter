@@ -128,7 +128,7 @@ export async function getSpotifyPlaylist(id: string): Promise<{
   const data = (await res.json()) as SpotifyPlaylist;
   if (!data.tracks?.items) {
     throw new Error(
-      `Spotify svarade utan låtdata för spellistan. Rådata: ${JSON.stringify(data).slice(0, 500)}`,
+      `Spotify svarade utan låtdata för spellistan. Nycklar: ${Object.keys(data).join(",")}. tracks: ${JSON.stringify(data.tracks).slice(0, 400)}`,
     );
   }
 
