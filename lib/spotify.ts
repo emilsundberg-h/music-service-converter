@@ -117,35 +117,23 @@ export async function getSpotifyPlaylist(id: string): Promise<{
   url: string;
 }> {
   const token = await getAccessToken();
-  const res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}`, {
-    headers: authHeaders(token),
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Kunde inte hämta Spotify-spellista (${res.status}). ${body.slice(0, 300)}`);
-  }
-  const data = (await res.json()) as SpotifyPlaylist;
-  if (!data.tracks?.items) {
-    throw new Error(
-      `Spotify svarade utan låtdata för spellistan. Nycklar: ${Object.keys(data).join(",")}. tracks: ${JSON.stringify(data.tracks).slice(0, 400)}`,
-    );
-  }
+
+  const metaRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}?fields=id,name,description,images,owner(display_name),external_urls`,
+    { headers: authHeaders(token), cache: "no-store" },
+  );
+  if (!metaRes.ok) throw new Error(`Kunde inte hämta Spotify-spellista (${metaRes.status}).`);
+  const meta = (await metaRes.json()) as Omit<SpotifyPlaylist, "tracks">;
 
   const tracks: { track: Track; url: string }[] = [];
-  for (const item of data.tracks.items) {
-    if (item.track) {
-      tracks.push({ track: toTrack(item.track), url: item.track.external_urls.spotify });
-    }
-  }
-
-  // Fetch remaining pages (Spotify returns max 100 per page)
-  let nextUrl = data.tracks.next;
+  let total = 0;
+  let nextUrl: string | null = `https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}/tracks?limit=100`;
   while (nextUrl && tracks.length < 200) {
     const pageRes = await fetch(nextUrl, { headers: authHeaders(token), cache: "no-store" });
-    if (!pageRes.ok) break;
+    if (!pageRes.ok) throw new Error(`Kunde inte hämta låtarna i spellistan (${pageRes.status}).`);
     const page = (await pageRes.json()) as SpotifyPlaylist["tracks"];
-    for (const item of page.items) {
+    total = page.total;
+    for (const item of page.items ?? []) {
       if (item.track) {
         tracks.push({ track: toTrack(item.track), url: item.track.external_urls.spotify });
       }
@@ -155,14 +143,14 @@ export async function getSpotifyPlaylist(id: string): Promise<{
 
   return {
     playlist: {
-      name: data.name,
-      description: data.description || undefined,
-      imageUrl: bestImage(data.images),
-      owner: data.owner.display_name,
-      trackCount: data.tracks.total,
+      name: meta.name,
+      description: meta.description || undefined,
+      imageUrl: bestImage(meta.images),
+      owner: meta.owner.display_name,
+      trackCount: total,
     },
     tracks,
-    url: data.external_urls.spotify,
+    url: meta.external_urls.spotify,
   };
 }
 
