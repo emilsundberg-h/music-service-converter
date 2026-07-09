@@ -121,11 +121,14 @@ export async function getSpotifyPlaylist(id: string): Promise<{
     headers: authHeaders(token),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`Kunde inte hämta Spotify-spellista (${res.status}).`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Kunde inte hämta Spotify-spellista (${res.status}). ${body.slice(0, 300)}`);
+  }
   const data = (await res.json()) as SpotifyPlaylist;
   if (!data.tracks?.items) {
     throw new Error(
-      "Kunde inte läsa låtarna i spellistan. Den kan vara privat eller en Spotify-genererad spellista (t.ex. Discover Weekly) som inte går att hämta utan inloggning.",
+      `Spotify svarade utan låtdata för spellistan. Rådata: ${JSON.stringify(data).slice(0, 500)}`,
     );
   }
 
